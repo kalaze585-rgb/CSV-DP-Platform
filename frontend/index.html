@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>智能数据分析平台</title><link rel="stylesheet" href="/assets/style.css"></head>
+<body><main><header><span class="eyebrow">SMART DATA PLATFORM</span><h1>把 CSV 变成可读的分析报告</h1><p>自动完成数据概览、清洗、可视化和分类/回归模型训练。</p></header>
+<section class="panel upload"><h2>上传数据</h2><label class="dropzone" for="file"><input id="file" type="file" accept=".csv"><strong>选择 CSV 文件</strong><span id="file-name">支持 UTF-8、GBK 等常见编码，最大 50 MB</span></label><label>目标列（可选，默认最后一列）<input id="target" type="text" placeholder="例如：是否退单"></label><button id="analyze" disabled>开始智能分析</button><p id="error" class="error"></p></section>
+<section id="progress-card" class="panel hidden"><div class="progress-head"><h2 id="stage">准备分析</h2><strong id="percent">0%</strong></div><div class="bar"><i id="bar"></i></div><p>分析在后台运行，完成后结果会自动显示。</p></section>
+<section id="result" class="hidden"><div class="result-head"><h2>分析结果</h2><a id="download" class="download" href="#">下载 HTML 报告</a></div><div id="summary" class="cards"></div><section class="panel"><h2>数据概览</h2><div id="overview"></div></section><section class="panel"><h2>自动生成的图表</h2><div id="charts" class="charts"></div></section><section class="panel"><h2>模型训练与评估</h2><div id="training"></div></section></section>
+</main><script src="/assets/app.js"></script></body></html>
