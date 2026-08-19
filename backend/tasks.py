@@ -1,5 +1,4 @@
 from celery import Celery
-import pandas as pd
 from app.analysis.engine import DataAnalyzer
 from app.config import BROKER_URL, RESULT_BACKEND
 from app.report.generator import generate_report
@@ -19,12 +18,7 @@ def analyze_csv(self, task_id: str, file_path: str, target_column: str | None = 
         self.update_state(state="PROGRESS", meta={"stage": "正在生成图表", "progress": 55})
         charts = analyzer.generate_eda_charts()
         self.update_state(state="PROGRESS", meta={"stage": "正在训练模型", "progress": 75})
-        if target_column:
-            target = target_column
-        else:
-            numeric_cols = [c for c in analyzer.df.columns if pd.api.types.is_numeric_dtype(analyzer.df[c])]
-            # 默认目标列：优先选数值列（若全为文本列则退回最后一列，让引擎给出清晰错误）
-            target = numeric_cols[-1] if numeric_cols else analyzer.df.columns[-1]
+        target = target_column or analyzer.df.columns[-1]
         training = analyzer.train_models(target)
         self.update_state(state="PROGRESS", meta={"stage": "正在生成报告", "progress": 92})
         report_path = generate_report(task_id, overview, cleaning, charts, training)

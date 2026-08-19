@@ -110,12 +110,6 @@ class DataAnalyzer:
         y = self.df[target]
         unique = y.nunique()
         if not pd.api.types.is_numeric_dtype(y) or unique <= max(10, min(30, len(y) * 0.05)):
-            # 分类目标类别数保护：类别过多（近乎每行一类）时训练无意义且极易 OOM
-            if unique > max(50, int(len(y) * 0.5)):
-                raise ValueError(
-                    f"目标列 '{target}' 类别数过多（{unique} 个，数据共 {len(y)} 行），无法训练有意义的分类模型。"
-                    f"请选择数值列或类别较少的列作为目标列"
-                )
             return "classification"
         return "regression"
 
@@ -129,21 +123,6 @@ class DataAnalyzer:
         task_type = self.detect_task_type(target)
         if task_type == "classification" and y.nunique() < 2:
             raise ValueError("分类目标列至少需要两个类别")
-        # 超长文本列保护：如 JSON 字符串列（cast/crew 类），做特征毫无意义且会撑爆内存，直接排除
-        text_cols = []
-        for col in X.select_dtypes(include="object").columns:
-            s = X[col].astype(str)
-            if s.str.len().mean() > 100 or s.str.len().max() > 1000:
-                text_cols.append(col)
-        if text_cols:
-            X = X.drop(columns=text_cols)
-        # 高基数列保护：分类列唯一值过多时只保留 top-50 高频值，其余归为 "其他"，避免 one-hot 特征爆炸
-        for col in X.select_dtypes(include="object").columns:
-            if X[col].nunique() > 50:
-                top = X[col].value_counts().head(50).index
-                X[col] = X[col].where(X[col].isin(top), "其他")
-        if X.shape[1] == 0:
-            raise ValueError("剔除超长文本列后没有剩余特征可用于训练，请选择数值/低基数类别列作为特征")
         numeric = X.select_dtypes(include=np.number).columns.tolist()
         categorical = [c for c in X.columns if c not in numeric]
         preprocessor = ColumnTransformer([
@@ -169,12 +148,7 @@ class DataAnalyzer:
                 best_name, best_model, best_score, best_pred = name, model, float(score), pred
         feature_names = best_model.named_steps["preprocessor"].get_feature_names_out()
         estimator = best_model.named_steps["model"]
-        coef = getattr(estimator, "coef_", None)
-        if coef is not None and getattr(coef, "ndim", 0) > 1:
-            # 多分类：coef_ 形状 (n_classes, n_features)，取各类系数绝对值的均值作为整体重要性
-            weights = np.abs(coef).mean(axis=0)
-        else:
-            weights = getattr(estimator, "feature_importances_", np.abs(np.ravel(coef)) if coef is not None else np.zeros(len(feature_names)))
+        weights = getattr(estimator, "feature_importances_", np.abs(np.ravel(getattr(estimator, "coef_", np.zeros(len(feature_names))))))
         importance = sorted(({"feature": str(k).replace("numeric__", "").replace("categorical__", ""), "importance": round(float(v), 5)} for k, v in zip(feature_names, weights)), key=lambda x: x["importance"], reverse=True)[:15]
         result = {"task_type": task_type, "model": best_name, "target": target, "sample_count": int(len(data)), "feature_importance": importance}
         if task_type == "classification":
